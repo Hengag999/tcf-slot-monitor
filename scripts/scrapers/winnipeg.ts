@@ -158,6 +158,17 @@ function newDatesAfterSoldOut(notice: string): Slot[] | null {
   // the preceding availability snapshot or to send an alert.
   const rows = lines.slice(3, end).map(line => text(line.html
     .replace(/<\/?(?:span|strong)\b[^>]*>/gi, "")));
+  // The same complete January card can explicitly close every row. Do not
+  // assign a year or accept mixed/non-closed yearless rows as verified empty.
+  if (firstMonth === 10 && lastMonth === 11
+    && rows.every(row => /^Jan(?:uary)?(?:\.\s*|\s+)\d{1,2}\s*(?:st|nd|rd|th)?\s*\(sold out\)$/i.test(row))) {
+    const closed = rows.map(row => parseSession(row.replace(/(\d)\s+(st|nd|rd|th)\s*(?=\()/i, "$1$2")));
+    if (new Set(closed.map(session => session.date)).size !== closed.length) {
+      throw new Error("Winnipeg: duplicate session date is ambiguous");
+    }
+    return [];
+  }
+
   if (firstMonth === 10 && lastMonth === 11
     && rows.every(row => /^Jan(?:uary)?\.?\s*\d{1,2}\s*(?:st|nd|rd|th)?$/i.test(row))) {
     const dates = rows.map(row => parseDate(row.replace(/(\d)\s+(st|nd|rd|th)$/i, "$1$2")));

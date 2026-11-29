@@ -484,3 +484,11 @@ test("Winnipeg reports the observed yearless January rollover as published, not 
       err instanceof Error && /Winnipeg:/.test(err.message) && !(err instanceof WinnipegPublishedDatesError));
   }
 });
+
+test("Winnipeg accepts the observed all-sold-out January rollover card without inferring a year", () => {
+  const html = readFileSync(new URL("./fixtures/winnipeg-closed-january-2026-11-29.html", import.meta.url), "utf8");
+  assert.deepEqual(parseWinnipeg(html), []);
+  assert.throws(() => parseWinnipeg(html.replace("(sold out)", "")), /state must be preserved/);
+  assert.throws(() => parseWinnipeg(html.replace("(sold out)", "(2 spots available)")), /state must be preserved/);
+  assert.throws(() => parseWinnipeg(html.replace(/\(sold\s+out\)/g, "")), WinnipegPublishedDatesError);
+});
