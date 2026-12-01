@@ -5,7 +5,7 @@ import type { StateRow } from "../src/lib/db";
 
 const savedEnv = new Map<string, string | undefined>();
 beforeEach(() => {
-  for (const name of ["GITHUB_STEP_SUMMARY", "DISCORD_WEBHOOK_HALIFAX", "DISCORD_WEBHOOK_OTTAWA"]) {
+  for (const name of ["GITHUB_STEP_SUMMARY", "DISCORD_WEBHOOK_HALIFAX", "DISCORD_WEBHOOK_OTTAWA", "DISCORD_WEBHOOK_TORONTO"]) {
     savedEnv.set(name, process.env[name]);
     if (name === "GITHUB_STEP_SUMMARY") delete process.env[name];
     else process.env[name] = "https://example.com/mock-session-webhook";
@@ -47,16 +47,16 @@ function harness(city: string, baseline: MonitorSlot[]) {
   return { io, sent, writes, state, failDelivery: (value: boolean) => { deliveryFails = value; } };
 }
 
-test("only Halifax and Ottawa opt into session-ID alerts; other notification policies stay unchanged", () => {
+test("only Toronto computer, Halifax and Ottawa opt into session-ID alerts", () => {
   const sources = createSources();
-  assert.deepEqual(sources.filter(source => source.diffBySessionId).map(source => source.key), ["halifax", "ottawa"]);
+  assert.deepEqual(sources.filter(source => source.diffBySessionId).map(source => [source.key, source.source]), [["toronto", "computer"], ["halifax", undefined], ["ottawa", undefined]]);
   assert.ok(sources.filter(source => source.diffBySessionId).every(source => !source.diffByDate && !source.reminderMode));
   assert.equal(sources.find(source => source.key === "ashton")!.diffByDate, true);
-  assert.ok(sources.filter(source => source.key === "toronto" || source.key === "calgary").every(source => !source.diffByDate && !source.diffBySessionId));
+  assert.ok(sources.filter(source => (source.key === "toronto" && source.source === "paper") || source.key === "calgary").every(source => !source.diffByDate && !source.diffBySessionId));
 });
 
-for (const city of ["halifax", "ottawa"]) {
-  const source = createSources().find(item => item.key === city)!;
+for (const city of ["halifax", "ottawa", "toronto"]) {
+  const source = createSources().find(item => item.key === city && item.diffBySessionId)!;
   const type = source.examTypes![0];
 
   test(`${city} reuses existing stored IDs without a rollout replay, reorder ping, or seat-increase ping`, async () => {

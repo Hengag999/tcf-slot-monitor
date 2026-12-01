@@ -746,3 +746,27 @@ test("incomplete null ID discovery preserves the previous computer snapshot", as
     await assert.rejects(runMonitor([source], false, io), /computer \(scrape\)/);
   }
 });
+
+test("computer ignores positive capacity before enrolment opens, then returns those same child IDs", async () => {
+  const group = activity(132922, "", [132923, 132924]);
+  let gate = "2026-12-01 10:00:00";
+  const existing = activity(132999, "");
+  const child = (id: number) => ({
+    ...activity(id, ""), number: "SCTCFC080127-OV",
+    activity_online_start_time: gate,
+    action_link: { label: gate ? "" : "Enroll Now" },
+    total_open: 6,
+  });
+  const f = replaceFetch(url => {
+    if (url.includes("/activities/list")) return response(acList([group, existing]));
+    if (url.includes("/activities/subs/")) return response(acList([child(132923), child(132924)], "sub_activities"));
+    const id = Number(url.match(/detail\/(\d+)/)?.[1]);
+    return response(detail(id, "6 openings remaining", "2027-01-08"));
+  });
+  assert.deepEqual((await scrapeTorontoComputer()).map(x => x.id), ["132999"]);
+  assert.equal(f.mock.calls.some(call => String(call.arguments[0]).includes("/detail/132923")), false);
+  gate = "";
+  assert.deepEqual((await scrapeTorontoComputer()).map(x => x.id), ["132923", "132924", "132999"]);
+  gate = "unexpected provider value";
+  await assert.rejects(scrapeTorontoComputer, /malformed activity hierarchy/);
+});

@@ -65,7 +65,7 @@ export function createSources(): CityConfig[] {
   const bcRows = () => bc ??= scrapeTcfListing({ captureVancouverBookingIdentity: true });
   const edmontonRows = () => edmonton ??= scrapeEdmontonExams();
   return [
-  { key: "toronto", source: "computer", label: "Toronto", scrape: scrapeTorontoComputer, examTypes: ["E-TCF Canada"], webhookEnv: "DISCORD_WEBHOOK_TORONTO" },
+  { key: "toronto", source: "computer", label: "Toronto", scrape: scrapeTorontoComputer, examTypes: ["E-TCF Canada"], webhookEnv: "DISCORD_WEBHOOK_TORONTO", diffBySessionId: true },
   { key: "toronto", source: "paper", label: "Toronto", scrape: scrapeTorontoPaper, examTypes: ["P-TCF Canada"], webhookEnv: "DISCORD_WEBHOOK_TORONTO" },
   { key: "calgary", label: "Calgary", scrape: scrapeCalgary, webhookEnv: "DISCORD_WEBHOOK_CALGARY" },
   { key: "vancouver", label: "Vancouver", scrape: async () => (await bcRows()).filter((row) => !/victoria/i.test(row.location)), webhookEnv: "DISCORD_WEBHOOK_VANCOUVER", reminderMode: true, zhLabel: "温哥华", reminderOptions: { matchVancouverBookingIdentity: true } },

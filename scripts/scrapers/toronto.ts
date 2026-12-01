@@ -233,6 +233,7 @@ interface AcItem {
   num_of_sub_activities: number;
   sub_activity_ids: number[] | null;
   urgent_message: { status_description: string };
+  activity_online_start_time?: string;
 }
 
 function validateAcItems(items: unknown[], label: string): AcItem[] {
@@ -242,6 +243,10 @@ function validateAcItems(items: unknown[], label: string): AcItem[] {
       || typeof item.number !== "string" || typeof item.parent_activity !== "boolean"
       || !Number.isInteger(item.num_of_sub_activities) || item.num_of_sub_activities < 0
       || typeof item.urgent_message?.status_description !== "string"
+      || (item.activity_online_start_time !== undefined
+        && (typeof item.activity_online_start_time !== "string"
+          || (item.activity_online_start_time !== ""
+            && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(item.activity_online_start_time))))
       || !(ids === null || Array.isArray(ids))
       || (ids ?? []).some(id => !Number.isInteger(id) || id <= 0)
       // AC can advertise a parent's child count while omitting its ID list.
@@ -461,7 +466,13 @@ async function scrapeTorontoFormat(category: number, examType: ExamType, label: 
 
 export async function scrapeTorontoComputer(): Promise<Slot[]> {
   const activities = await discoverComputerActivities();
-  return confirmCandidates(activities.filter(item => !CLOSED_STATUS.test(item.urgent_message.status_description)).map(item => ({
+  // On the public child catalogue, a populated online start time denotes a
+  // scheduled opening: the enrolment action is absent even with open capacity.
+  // The release clears that field. Wait for that site signal, not a local clock
+  // conversion or a detail endpoint that can expose capacity ahead of release.
+  const candidates = activities.filter(item => !item.activity_online_start_time
+    && !CLOSED_STATUS.test(item.urgent_message.status_description));
+  return confirmCandidates(candidates.map(item => ({
     id: item.id, examType: "E-TCF Canada", date: dateFromAcNumber(item.number),
   })));
 }
