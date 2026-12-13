@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { parseWinnipeg, scrapeWinnipeg, WINNIPEG_PAGE, WINNIPEG_REGISTRATION, WinnipegPublishedDatesError } from "../scripts/scrapers/winnipeg";
+import { parseWinnipeg, scrapeWinnipeg, WINNIPEG_PAGE, WINNIPEG_REGISTRATION, WinnipegPublishedDatesError, WinnipegReleaseNoticeError } from "../scripts/scrapers/winnipeg";
 import { formatSlotNotification } from "../src/lib/discord";
 
 const observed = readFileSync(new URL("./fixtures/winnipeg-next-sessions.html", import.meta.url), "utf8");
@@ -491,4 +491,22 @@ test("Winnipeg accepts the observed all-sold-out January rollover card without i
   assert.throws(() => parseWinnipeg(html.replace("(sold out)", "")), /state must be preserved/);
   assert.throws(() => parseWinnipeg(html.replace("(sold out)", "(2 spots available)")), /state must be preserved/);
   assert.throws(() => parseWinnipeg(html.replace(/\(sold\s+out\)/g, "")), WinnipegPublishedDatesError);
+});
+
+test("Winnipeg recognizes the December announcement without inventing an exam date or clearing availability", async () => {
+  const html = readFileSync(new URL("./fixtures/winnipeg-release-announcement-2026-12-12.html", import.meta.url), "utf8");
+  await assert.rejects(scrapeWinnipeg({fetchImpl: async () => htmlResponse(html)}), error =>
+    error instanceof WinnipegReleaseNoticeError && error.announcedRelease === "Friday, December 18 at 5:00pm");
+  for (const [before, after] of [
+    ["Thank you for your patience!", "January 17 (2 spots available)"],
+    ["Thank you for your patience!", "Thank you for your patience!</h3><h3>January 17 (2 spots available)"],
+    ["We will provide you with headphones", "January 17 (2 spots available). We will provide you with headphones"],
+    ["Friday, December 18", "Friday, December 32"],
+    ["<u>Friday", "<s>Friday"],
+  ]) {
+    const changed = html.replace(before, after);
+    assert.notEqual(changed, html);
+    assert.throws(() => parseWinnipeg(changed), error => error instanceof Error
+      && /Winnipeg:/.test(error.message) && !(error instanceof WinnipegReleaseNoticeError));
+  }
 });

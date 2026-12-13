@@ -253,10 +253,11 @@ test("Winnipeg sold-out recovery clears prior dates silently and unknown notices
   assert.deepEqual(writes, [false, false]);
 });
 
-test("Winnipeg's published-only rollover preserves availability and deduplication", async () => {
-  const [calendar, previous] = await Promise.all([
+test("Winnipeg published dates and release notices preserve availability and deduplication", async () => {
+  const [calendar, previous, releaseNotice] = await Promise.all([
     readFile(new URL("./fixtures/winnipeg-yearless-rollover-2026-11-28.html", import.meta.url), "utf8"),
     readFile(new URL("./fixtures/winnipeg-next-sessions.html", import.meta.url), "utf8"),
+    readFile(new URL("./fixtures/winnipeg-release-announcement-2026-12-12.html", import.meta.url), "utf8"),
   ]);
   let html = calendar;
   const source = { ...createSources().find(source => source.key === "winnipeg")!, scrape: async () => parseWinnipeg(html) };
@@ -273,6 +274,9 @@ test("Winnipeg's published-only rollover preserves availability and deduplicatio
     notifyDiscord: async () => assert.fail("no new confirmed availability"),
     runRegistrationReminders: async () => assert.fail("not a reminder source"),
   };
+  await runMonitor([source], false, io);
+  await runMonitor([source], false, io);
+  html = releaseNotice;
   await runMonitor([source], false, io);
   await runMonitor([source], false, io);
   assert.equal(writes, 0);
