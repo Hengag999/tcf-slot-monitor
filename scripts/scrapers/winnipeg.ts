@@ -20,6 +20,13 @@ export class WinnipegPublishedDatesError extends Error {
   readonly dates: readonly string[];
 }
 
+/** The centre posted only a future release notice, not an availability snapshot. */
+export class WinnipegReleaseNoticeError extends Error {
+  constructor(readonly announcedRelease: string) {
+    super("Winnipeg: future release announced; availability unconfirmed");
+  }
+}
+
 export const WINNIPEG_PAGE = "https://www.afmanitoba.ca/en/exams/tcf/";
 export const WINNIPEG_REGISTRATION = `${WINNIPEG_PAGE}register-tcf-canada/`;
 const USER_AGENT = "TCF-Slot-Monitor/1.0 (+https://github.com/Hengag999/tcf-slot-monitor)";
@@ -121,6 +128,14 @@ function noticeWithValidatedAdvice(rest: string, registrationLink: string): stri
   }
   const notice = rest.slice(0, information[0]?.index);
   return notice.includes(registrationLink) ? notice : null;
+}
+
+function announcedReleaseOnly(notice: string): string | null {
+  if (/<(?:template|noscript|s|del|strike)\b/i.test(notice)) return null;
+  const match = text(notice).match(/^NO MU(?:L)?TIPLE REGISTRATIONS FOR THE SAME CANDIDATE!\s+New dates will be announced\s*:\s+((?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+([a-z]+)\s+(\d{1,2}(?:st|nd|rd|th)?)\s+at\s+(?:[1-9]|1[0-2]):[0-5]\d\s*(?:am|pm))\s+Thank you for your patience!\s+No refund or deferment is possible\. Cancellations for climatic or personal reasons are not possible\.\s+Registration(?: Registration)?$/i);
+  if (!match) return null;
+  parseDate(`${match[2]} ${match[3]}`);
+  return match[1];
 }
 
 function isSoldOutNotice(notice: string): boolean {
@@ -283,6 +298,8 @@ export function parseWinnipeg(html: string): Slot[] {
   const rest = section.slice(start);
   const notice = noticeWithValidatedAdvice(rest, validLinks[0][0]);
   if (notice !== null) {
+    const release = announcedReleaseOnly(notice);
+    if (release !== null) throw new WinnipegReleaseNoticeError(release);
     if (isSoldOutNotice(notice)) return [];
     const newDates = newDatesAfterSoldOut(notice);
     if (newDates !== null) return newDates;
@@ -349,6 +366,10 @@ if (process.argv[1]?.endsWith("winnipeg.ts")) {
     .catch(error => {
       if (error instanceof WinnipegPublishedDatesError) {
         console.log(JSON.stringify({ status: "published_availability_unconfirmed", dates: error.dates }, null, 2));
+        return;
+      }
+      if (error instanceof WinnipegReleaseNoticeError) {
+        console.log(JSON.stringify({ status: "release_announced_availability_unconfirmed", announcedRelease: error.announcedRelease }, null, 2));
         return;
       }
       console.error(error);
