@@ -147,3 +147,19 @@ test("compact copy keeps reminder kinds, openings, destinations and unknown-time
   assert.doesNotMatch(message, /TCF-Canada November/);
   assert.equal(message.match(/@everyone/g)?.length, 1);
 });
+
+test("January 2027 alerts render local BC and Alberta time without shifting the countdown", () => {
+  const opening = 1799100000;
+  const twoHoursBefore = opening * 1000 - 7_200_000;
+  const { pings } = computeReminders([exam({ registrationOpensAt: opening })], [], twoHoursBefore);
+  assert.equal(pings[0].registrationOpensAt, opening);
+  for (const [city, zone, hour] of [
+    ["温哥华", "America/Vancouver", "15"],
+    ["维多利亚", "America/Vancouver", "15"],
+    ["埃德蒙顿", "America/Edmonton", "16"],
+  ] as const) {
+    const message = formatPings(city, pings, twoHoursBefore, { timeZone: zone, timeZoneLabel: city + "时间" });
+    assert.ok(message.includes(hour + ":00（" + city + "时间）"), message);
+    assert.match(message, /还有 2小时/);
+  }
+});
